@@ -1,34 +1,53 @@
-# Publica una versión cuando se sube una etiqueta vX.Y.Z (por ejemplo, v1.1.0).
-# La etiqueta tiene que coincidir con "version" de package.json, y las notas
-# salen del apartado de esa versión en CAMBIOS.md.
+# Publica una versión sola: cuando «Comprobaciones» sale en verde en main y el
+# número de "version" de package.json todavía no tiene su etiqueta vX.Y.Z,
+# crea la etiqueta y la versión en GitHub (Releases) con las notas de ese
+# apartado en CAMBIOS.md. Si la versión ya existe, no hace nada.
 name: Publicar versión
 
 on:
-  push:
-    tags: ['v*.*.*']
+  workflow_run:
+    workflows: [Comprobaciones]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: write
 
 jobs:
   publicar:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - name: Comprobar que la etiqueta coincide con package.json
-        run: |
-          V=$(node -p "require('./package.json').version")
-          if [ "v$V" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con la versión $V de package.json"
-            exit 1
-          fi
-      - name: Sacar las notas de CAMBIOS.md
-        run: |
-          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v || index($0, v " ") == 1 { f = 1; next } /^## / { f = 0 } f' CAMBIOS.md > notas.md
-          if [ ! -s notas.md ]; then echo "Versión ${GITHUB_REF_NAME#v}." > notas.md; fi
-          cat notas.md
-      - name: Crear la versión en GitHub
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Ver si esta versión ya está publicada
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "Versión ${GITHUB_REF_NAME#v}" --notes-file notas.md --verify-tag
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$V" > /dev/null 2>&1; then
+            echo "La versión v$V ya está publicada: no hay nada que hacer."
+            echo "nueva=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "Versión nueva: v$V"
+            echo "nueva=si" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Sacar las notas de CAMBIOS.md
+        if: steps.version.outputs.nueva == 'si'
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="## $V" '$0 == v || index($0, v " ") == 1 { f = 1; next } /^## / { f = 0 } f' CAMBIOS.md > notas.md
+          if [ ! -s notas.md ]; then echo "Versión $V." > notas.md; fi
+          cat notas.md
+      - name: Crear la etiqueta y la versión
+        if: steps.version.outputs.nueva == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.version }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: gh release create "v$V" --target "$SHA" --title "Versión $V" --notes-file notas.md

@@ -1,7 +1,7 @@
 # Cambios
 
 Cada versión nueva se apunta arriba del todo, con el formato `## X.Y.Z · AAAA-MM-DD`.
-Al publicar la etiqueta `vX.Y.Z`, GitHub usa ese apartado como notas de la versión.
+Cuando un cambio con un número de versión nuevo llega a `main` y las comprobaciones salen en verde, GitHub crea la etiqueta `vX.Y.Z` y usa ese apartado como notas de la versión.
 
 ## 1.0.0 · 2026-12-19
 

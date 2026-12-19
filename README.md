@@ -34,7 +34,7 @@ Actualizar la app solo sustituye su contenedor. La base de datos y las copias no
   - construye la imagen Docker y arranca todo con `docker compose`.
 
   Si algo falla, sale en rojo y GitHub te avisa por correo. No instales en el servidor un cambio en rojo.
-- **Versiones.** Cuando una mejora está lista para el equipo, se sube el número de `version` en `package.json`, se apuntan los cambios en [CAMBIOS.md](CAMBIOS.md) y se crea la etiqueta `vX.Y.Z`. GitHub la publica en **Releases** con sus notas. Claude puede hacer todo esto por ti.
+- **Versiones.** Cuando una mejora está lista para el equipo, se sube el número de `version` en `package.json` y se apuntan los cambios en [CAMBIOS.md](CAMBIOS.md). Si las comprobaciones salen en verde, GitHub crea sola la etiqueta `vX.Y.Z` y publica la versión en **Releases** con sus notas. Claude puede hacer todo esto por ti.
 - **Nada se pierde.** Git guarda cada cambio y cada versión, así que siempre puedes volver a una anterior. Para que nadie pueda borrar ni reescribir esa historia, activa la protección de los [ajustes del repositorio](#ajustes-del-repositorio-una-sola-vez).
 - **El repositorio es público.** Cualquiera puede ver el código, pero no tus datos ni tus contraseñas, que viven en el servidor. Nunca subas el archivo `.env` (ya está excluido), las copias de seguridad ni contraseñas.
 
