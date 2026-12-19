@@ -3,6 +3,13 @@
 Cada versión nueva se apunta arriba del todo, con el formato `## X.Y.Z · AAAA-MM-DD`.
 Cuando un cambio con un número de versión nuevo llega a `main` y las comprobaciones salen en verde, GitHub crea la etiqueta `vX.Y.Z` y usa ese apartado como notas de la versión.
 
+## 1.1.0 · 2026-12-19
+
+- Calendarios: además de las barras de los proyectos, cada tarea con fecha aparece el día que vence, con el color de su proyecto. Las terminadas salen tachadas, las vencidas en rojo y las que vencen en menos de un día en amarillo. Las tareas que solo tienen fecha de inicio aparecen ese día.
+- Al pulsar una tarea del calendario se abre en su proyecto.
+- También aparecen las tareas de los proyectos que no tienen inicio ni entrega.
+- En «Próximos 6 meses», solo las tareas de ese periodo. En el móvil, las tareas salen en una agenda por días.
+
 ## 1.0.1 · 2026-12-19
 
 - Seguridad: actualizada la librería de envío de correo (nodemailer 6.10.1 → 10.6.3), que tenía 22 fallos de seguridad conocidos.

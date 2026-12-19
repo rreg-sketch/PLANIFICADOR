@@ -506,6 +506,16 @@ kbd{display:inline-block;min-width:24px;padding:0 6px;border:1px solid var(--lin
 .pcsel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 16px}
 .pcrng{color:var(--ink2);font-size:13px}
 .dut small.late{color:var(--red)}
+.ptk{z-index:1;display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 3px 2px}
+.pct{display:flex;align-items:center;gap:5px;padding:1px 6px;font-size:12px;line-height:17px}
+.pct>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pct .bsw.sm{width:8px;height:8px;border-radius:2px;box-shadow:0 0 0 1px #fff9}
+.pct .i{width:12px;height:12px;flex:none}
+.pct.done{opacity:.7}
+.pct.done>span:last-child{text-decoration:line-through}
+.agenda .pct{font-size:14px;line-height:20px}
+.pcsub{margin:16px 0 8px;font-size:14px;color:var(--ink2)}
+.pcsub:first-child{margin-top:0}
 .avc{margin-bottom:16px;padding:16px 20px;border-radius:12px;background:var(--card);box-shadow:0 1px 1px var(--sh),0 0 1px var(--sh)}
 .avc h2{margin:0 0 8px;font-size:16px}
 .avc>p.mut{margin-top:-4px}
@@ -721,7 +731,7 @@ const S = {
   editDesc: false, editItem: null, addItem: null, editCmt: null, editCk: null,
   draft: {}, prof: {}, roles: {}, memRes: [], collapsed: obj(LS.get('collapsed', {})), hideDone: obj(LS.get('hideDone', {})),
   lblTxt: LS.get('lblTxt', true) !== false, details: LS.get('details', true) !== false,
-  pop: null, cal: null, sort: {k: 'list', d: 1}, stale: false, err: '', bcache: {}, bload: new Set(),
+  pop: null, cal: null, sort: {k: 'list', d: 1}, stale: false, err: '', bcache: {}, bload: new Set(), pcd: {},
   hoverCard: null, hoverList: null, rendering: false,
   home: {q: '', st: ['todos', 'activos', 'archivados', 'plantillas'].concat(STK).includes(home0.st) ? home0.st : 'todos', area: '', sort: ['end', 'act', 'name', 'prog', 'pri'].includes(home0.sort) ? home0.sort : 'end', layout: home0.layout === 'list' ? 'list' : 'grid', mine: home0.mine === true},
   uq: '', ur: '', platAdmin: false, role: null, ensured: false, routed: false, noRoute: location.hash.length > 1 && !/^#(proyectos|usuarios|calendarios|avisos|p-[A-Za-z0-9_.~:@+-]+)$/.test(location.hash), filled: new Set(), rolesAt: 0, rolesKey: '', rolesN: 0
@@ -1501,7 +1511,7 @@ function homeHTML() {
   return `<div class="hm" data-keep="hm-p"><div class="hw"><div class="hh"><div><h1>Proyectos</h1><p class="hs">${esc(sum)}</p></div><span class="sp"></span><div class="ha"><input id="h-q" class="inp" type="search" placeholder="Buscar proyectos" value="${esc(H.q)}" aria-label="Buscar proyectos" autocomplete="off">${canNew ? `<button id="h-imp" class="btn" data-act="p-import-top" title="Importar un proyecto desde un archivo JSON">${ic('upload')}Importar proyecto</button>` : ''}</div></div>${chips}${tplMode ? '' : tools}<div class="hg"><section aria-label="Proyectos">${main}</section>${aside}</div></div></div>`;
 }
 
-/* ---------- calendars: every project drawn from its start to its delivery date ---------- */
+/* ---------- calendars: every project drawn from its start to its delivery date, and every dated task on its day ---------- */
 const PCMODES = [['todos', 'Todos los proyectos'], ['6m', 'Próximos 6 meses'], ['elegir', 'Elegir proyectos']];
 function projRange(b) {
   let s0 = parseYMD(b.start), e0 = parseYMD(b.end);
@@ -1527,21 +1537,67 @@ function pcItems() {
   for (const b of ps) { const r = projRange(b); if (r) dated.push({b, r}); else nodate.push(b); }
   const items = P.mode === '6m' ? dated.filter(x => x.r.e >= t0 && x.r.s <= lim) : dated;
   items.sort((x, y) => x.r.s - y.r.s || y.r.e - x.r.e || x.b.title.localeCompare(y.b.title, 'es', {sensitivity: 'base'}));
-  return {live, items, nodate, t0, lim};
+  return {live, ps, items, nodate, t0, lim};
 }
+/* tasks of every project shown in the calendars tab: loaded on demand and reloaded when the project changes */
+const PCD_TTL = 5 * 60e3;
+const pcSig = b => canon(statsCore(b.stats));
+const pcLive = b => b.id === S.bid && S.loaded.lists && S.loaded.cards;
+function pcLoad(bs) {
+  for (const b of bs) {
+    if (pcLive(b)) continue;
+    const e = S.pcd[b.id], sig = pcSig(b);
+    if (e && (e.busy || (Date.now() - e.at < PCD_TTL && e.sig === sig))) continue;
+    S.pcd[b.id] = Object.assign(e || {lists: [], cards: [], at: 0, first: true}, {busy: true});
+    Promise.all([S.db.collection(`boards/${b.id}/lists`).get(), S.db.collection(`boards/${b.id}/cards`).get()])
+      .then(r => ({lists: r[0].docs.map(d => normList(Object.assign({}, d.data(), {id: d.id}))), cards: r[1].docs.map(d => normCard(Object.assign({}, d.data(), {id: d.id})))}))
+      .catch(() => ({lists: [], cards: [], err: true}))
+      .then(x => { S.pcd[b.id] = Object.assign(x, {at: Date.now(), sig, busy: false}); if (S.view === 'calendars') schedule(); });
+  }
+}
+function pcTasks(ps, mode, t0, lim) {
+  const tasks = [];
+  let loading = 0;
+  for (const b of ps) {
+    const src = pcLive(b) ? {lists: D.lists, cards: D.cards} : S.pcd[b.id];
+    if (!src || src.first) { loading++; continue; }
+    const open = new Map(src.lists.filter(l => !l.archived).map(l => [l.id, l]));
+    for (const c of src.cards) {
+      const iso = c.due || c.start;
+      if (c.archived || !open.has(c.listId) || !iso) continue;
+      const d = new Date(iso);
+      if (isNaN(d)) continue;
+      const d0 = new Date(d); d0.setHours(0, 0, 0, 0);
+      if (mode === '6m' && (d0 < t0 || d0 > lim)) continue;
+      tasks.push({b, c, d, key: ymd(d), l: open.get(c.listId).title, ini: !c.due});
+    }
+  }
+  tasks.sort((x, y) => x.d - y.d || x.c.title.localeCompare(y.c.title, 'es', {sensitivity: 'base'}));
+  return {tasks, loading};
+}
+const tkTip = x => `${x.c.title} · ${x.b.title} · ${x.l} · ${x.ini ? 'Empieza' : 'Vence'} el ${shortDate(x.d)} a las ${fmtT.format(x.d)}${x.c.done ? ' · Terminada' : !x.ini && dueKind(x.c.due) === 'over' ? ' · Vencida' : ''}`;
+const tkChip = x => `<button class="cchip pct ${x.ini ? '' : dueState(x.c)}${x.c.done ? ' done' : ''}" data-act="open-task" data-board="${esc(x.b.id)}" data-card="${esc(x.c.id)}" title="${esc(tkTip(x))}"><span class="bsw sm bg-${x.b.bg}"></span>${x.c.done ? ic('check') : ''}<span>${esc(x.c.title)}</span></button>`;
 function calsHTML() {
   const P = S.pc, now = new Date();
   if (P.y == null) { P.y = now.getFullYear(); P.m = now.getMonth(); }
-  const {live, items, nodate, t0, lim} = pcItems();
+  const {live, ps, items, nodate, t0, lim} = pcItems();
+  pcLoad(ps);
+  const {tasks, loading} = pcTasks(ps, P.mode, t0, lim);
+  const tby = {};
+  for (const x of tasks) (tby[x.key] = tby[x.key] || []).push(x);
   const y = P.y, m = P.m, first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), lead = (first.getDay() + 6) % 7;
   const g0 = addDays(first, -lead), weeks = Math.ceil((lead + days) / 7), today = ymd(now);
   const late = x => x.b.status !== 'hecho' && x.b.end && x.r.e < t0;
   const tip = x => `${x.b.title} · ${rangeTxt(x.b, x.r)} · ${STATUS[x.b.status]}${late(x) ? ' · Retrasado' : ''}`;
   const head = `<div class="calh"><h2>${esc(cap(fmtMonth.format(first)))}</h2><button class="btn" data-act="pc-today">Hoy</button><button class="ib" data-act="pc-prev" aria-label="Mes anterior" title="Mes anterior">${ic('chevl')}</button><button class="ib" data-act="pc-next" aria-label="Mes siguiente" title="Mes siguiente">${ic('chevr')}</button></div>`;
   const inMonth = items.filter(x => x.r.s <= new Date(y, m, days) && x.r.e >= first);
+  const phone = matchMedia('(max-width:600px)').matches;
   let grid;
-  if (matchMedia('(max-width:600px)').matches) {
-    grid = inMonth.length ? `<ul class="dul">${inMonth.map(x => `<li><button class="dui" data-act="open-board" data-board="${esc(x.b.id)}"><span class="bsw sm bg-${x.b.bg}"></span><span class="dut"><b>${esc(x.b.title)}</b><small class="${late(x) ? 'late' : ''}">${esc(rangeTxt(x.b, x.r))} · ${STATUS[x.b.status]}${late(x) ? ' · Retrasado' : ''}</small></span></button></li>`).join('')}</ul>` : '<p class="mut">Ningún proyecto de esta selección cae en este mes.</p>';
+  if (phone) {
+    const plist = inMonth.length ? `<h3 class="pcsub">Proyectos</h3><ul class="dul">${inMonth.map(x => `<li><button class="dui" data-act="open-board" data-board="${esc(x.b.id)}"><span class="bsw sm bg-${x.b.bg}"></span><span class="dut"><b>${esc(x.b.title)}</b><small class="${late(x) ? 'late' : ''}">${esc(rangeTxt(x.b, x.r))} · ${STATUS[x.b.status]}${late(x) ? ' · Retrasado' : ''}</small></span></button></li>`).join('')}</ul>` : '';
+    const keys = [...new Set(tasks.filter(x => x.d.getFullYear() === y && x.d.getMonth() === m).map(x => x.key))];
+    const agenda = keys.length ? `<h3 class="pcsub">Tareas</h3><ol class="agenda">${keys.map(k => `<li><h3 class="${k === today ? 'tdy' : ''}">${esc(cap(fmtDay.format(tby[k][0].d)))}</h3>${tby[k].map(tkChip).join('')}</li>`).join('')}</ol>` : '';
+    grid = plist + agenda || `<p class="mut">${loading ? 'Cargando las tareas…' : 'Ningún proyecto ni tarea de esta selección cae en este mes.'}</p>`;
   } else {
     let rows = '';
     for (let w = 0; w < weeks; w++) {
@@ -1552,27 +1608,30 @@ function calsHTML() {
         if (lane < 0) { lane = lanes.length; lanes.push(c2); } else lanes[lane] = c2;
         return {x, c1, c2, lane, cs: x.r.s < ws, ce: x.r.e > we};
       });
-      let cells = '';
+      let cells = '', tcells = '';
       for (let i = 0; i < 7; i++) {
         const d = addDays(ws, i), key = ymd(d);
         cells += `<div class="pd${d.getMonth() !== m ? ' out' : ''}${key === today ? ' today' : ''}" style="grid-column:${i + 1};grid-row:1/-1"><span class="n">${d.getDate()}</span></div>`;
+        if (tby[key]) tcells += `<div class="ptk" style="grid-column:${i + 1};grid-row:${lanes.length + 2}">${tby[key].map(tkChip).join('')}</div>`;
       }
       const bars = segs.map(g => `<button class="pbar bg-${g.x.b.bg}${isLight(g.x.b.bg) ? ' lt' : ''}${g.cs ? ' cs' : ''}${g.ce ? ' ce' : ''}${g.x.r.open && !g.ce ? ' open' : ''}${g.x.b.status === 'hecho' ? ' done' : ''}${late(g.x) ? ' late' : ''}" style="grid-column:${g.c1 + 1}/${g.c2 + 2};grid-row:${g.lane + 2}" data-act="open-board" data-board="${esc(g.x.b.id)}" title="${esc(tip(g.x))}">${g.x.r.only === 'end' ? ic('flag') : ''}<span>${esc(g.x.b.title)}</span></button>`).join('');
-      rows += `<div class="pw" style="grid-template-rows:22px${lanes.length ? ` repeat(${lanes.length},22px)` : ''} minmax(6px,1fr)">${cells}${bars}</div>`;
+      rows += `<div class="pw" style="grid-template-rows:22px${lanes.length ? ` repeat(${lanes.length},22px)` : ''} auto minmax(6px,1fr)">${cells}${bars}${tcells}</div>`;
     }
     grid = `<div class="pcal"><div class="pdow">${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(x => `<div>${x}</div>`).join('')}</div>${rows}</div>`;
   }
   const chips = `<div class="chips" role="group" aria-label="Qué proyectos mostrar">${PCMODES.map(([k, label]) => `<button id="pc-m-${k}" data-act="pc-mode" data-m="${k}" aria-pressed="${P.mode === k}">${label}</button>`).join('')}</div>`;
   const sel = P.mode === 'elegir' ? `<div class="pcsel"><button id="pc-pick" class="btn" data-act="pc-pick">${ic('checks')}${P.sel.filter(id => live.some(b => b.id === id)).length ? 'Cambiar selección · ' + plural(P.sel.filter(id => live.some(b => b.id === id)).length, 'proyecto', 'proyectos') : 'Elegir proyectos'}</button></div>`
-    : P.mode === '6m' ? `<div class="pcsel"><span class="pcrng">Proyectos con actividad entre el ${esc(shortDate(t0))} y el ${esc(shortDate(lim))}.</span></div>` : '';
+    : P.mode === '6m' ? `<div class="pcsel"><span class="pcrng">Proyectos y tareas entre el ${esc(shortDate(t0))} y el ${esc(shortDate(lim))}.</span></div>` : '';
+  const foot = phone ? '' : `<p class="mut">Las barras van desde el inicio de cada proyecto hasta su entrega. Debajo, cada tarea aparece el día que vence, con el color de su proyecto. Pulsa cualquiera para abrirla.${loading ? ` Cargando las tareas de ${plural(loading, 'proyecto', 'proyectos')}…` : ''}</p>`;
   const shown = P.mode === 'elegir' && !P.sel.some(id => live.some(b => b.id === id))
     ? `<div class="empty0">Todavía no has elegido ningún proyecto. <button class="lk" data-act="pc-pick">Elegir proyectos</button></div>`
-    : `<div class="calb">${head}${grid}${matchMedia('(max-width:600px)').matches ? '' : '<p class="mut">Cada barra va desde el inicio del proyecto hasta su fecha de entrega. Pulsa una para abrir el proyecto.</p>'}</div>`;
+    : `<div class="calb">${head}${grid}${foot}</div>`;
   const aside = `<aside class="dues" aria-labelledby="pc-h"><div class="duh"><h2 id="pc-h">En el calendario</h2><span class="mut0">${items.length}</span></div>`
     + `<ul class="dul">${items.map(x => `<li><button class="dui" data-act="open-board" data-board="${esc(x.b.id)}"><span class="bsw sm bg-${x.b.bg}"></span><span class="dut"><b>${esc(x.b.title)}</b><small class="${late(x) ? 'late' : ''}">${esc(rangeTxt(x.b, x.r))}${late(x) ? ' · Retrasado' : ''}</small></span></button></li>`).join('') || `<li class="mut">${P.mode === '6m' ? 'Ningún proyecto tiene actividad en los próximos 6 meses.' : 'Ningún proyecto de esta selección tiene fechas.'}</li>`}</ul>`
-    + (nodate.length && P.mode !== '6m' ? `<p class="mut">Sin fechas, no aparecen en el calendario: ${esc(nodate.map(b => b.title).join(', '))}. Ponles inicio y entrega en los detalles del proyecto.</p>` : '') + '</aside>';
-  const sum = P.mode === 'elegir' ? plural(P.sel.filter(id => live.some(b => b.id === id)).length, 'proyecto elegido', 'proyectos elegidos') : P.mode === '6m' ? plural(items.length, 'proyecto en los próximos 6 meses', 'proyectos en los próximos 6 meses') : plural(live.length, 'proyecto', 'proyectos');
-  return `<div class="hm" data-keep="hm-c"><div class="hw"><div class="hh"><div><h1>Calendarios</h1><p class="hs">${esc(sum)}</p></div></div>${chips}${sel}<div class="hg"><section aria-label="Calendario de proyectos">${shown}</section>${aside}</div></div></div>`;
+    + (nodate.length && P.mode !== '6m' ? `<p class="mut">Sin inicio ni entrega (no tienen barra, pero sus tareas sí aparecen): ${esc(nodate.map(b => b.title).join(', '))}. Ponles fechas en los detalles del proyecto.</p>` : '') + '</aside>';
+  const sum = (P.mode === 'elegir' ? plural(P.sel.filter(id => live.some(b => b.id === id)).length, 'proyecto elegido', 'proyectos elegidos') : P.mode === '6m' ? plural(items.length, 'proyecto en los próximos 6 meses', 'proyectos en los próximos 6 meses') : plural(live.length, 'proyecto', 'proyectos'))
+    + (loading && !tasks.length ? '' : ' · ' + plural(tasks.length, 'tarea con fecha', 'tareas con fecha'));
+  return `<div class="hm" data-keep="hm-c"><div class="hw"><div class="hh"><div><h1>Calendarios</h1><p class="hs">${esc(sum)}</p></div></div>${chips}${sel}<div class="hg"><section aria-label="Calendario de proyectos y tareas">${shown}</section>${aside}</div></div></div>`;
 }
 
 /* ---------- notification settings tab ---------- */
@@ -2417,6 +2476,7 @@ function openTask(bid, cid) {
 function setView(v) {
   if (isPV(v)) { S.pview = v; LS.set('pview', v); }
   S.view = v; LS.set('vista', v);
+  if (v === 'calendars') for (const k in S.pcd) S.pcd[k].at = 0;
   S.composer = null;
   closePop();
   if (!isPV(v)) closeModal(true);
