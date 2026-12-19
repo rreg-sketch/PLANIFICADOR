@@ -35,8 +35,25 @@ Actualizar la app solo sustituye su contenedor. La base de datos y las copias no
 
   Si algo falla, sale en rojo y GitHub te avisa por correo. No instales en el servidor un cambio en rojo.
 - **Versiones.** Cuando una mejora está lista para el equipo, se sube el número de `version` en `package.json`, se apuntan los cambios en [CAMBIOS.md](CAMBIOS.md) y se crea la etiqueta `vX.Y.Z`. GitHub la publica en **Releases** con sus notas. Claude puede hacer todo esto por ti.
-- **Nada se pierde.** `main` y las etiquetas de versión están protegidas: no se pueden borrar ni reescribir, así que siempre puedes volver a cualquier versión anterior.
-- **El repositorio es público.** Nunca subas el archivo `.env` (ya está excluido) ni contraseñas. GitHub bloquea los envíos que llevan claves que reconoce.
+- **Nada se pierde.** Git guarda cada cambio y cada versión, así que siempre puedes volver a una anterior. Para que nadie pueda borrar ni reescribir esa historia, activa la protección de los [ajustes del repositorio](#ajustes-del-repositorio-una-sola-vez).
+- **El repositorio es público.** Cualquiera puede ver el código, pero no tus datos ni tus contraseñas, que viven en el servidor. Nunca subas el archivo `.env` (ya está excluido), las copias de seguridad ni contraseñas.
+
+## Ajustes del repositorio (una sola vez)
+
+En GitHub, dentro del repositorio, abre la pestaña **Settings**:
+
+1. **Proteger `main`.** Rules → Rulesets → New ruleset → New branch ruleset.
+   - Nombre: «Proteger main». Enforcement status: **Active**.
+   - Target branches → Add target → **Include default branch**.
+   - Marca **Restrict deletions** y **Block force pushes**, y pulsa Create.
+2. **Proteger las versiones.** New ruleset → New tag ruleset.
+   - Nombre: «Proteger versiones». Enforcement status: **Active**.
+   - Add target → Include by pattern → `v*`.
+   - Marca **Restrict deletions**, **Restrict updates** y **Block force pushes**.
+3. **Avisos de seguridad.** En el apartado de seguridad (según la cuenta se llama «Code security» o «Advanced Security»):
+   - Activa **Dependabot alerts** y **Dependabot security updates**. Si una dependencia tiene un fallo de seguridad conocido, GitHub propone el arreglo y las comprobaciones lo prueban.
+   - En la misma página, activa **Secret Protection** y **Push protection**, si no lo están.
+4. **Descripción.** En la página principal del repositorio, pulsa la rueda junto a «About», pon una descripción y desmarca Wikis y Projects si no los vas a usar.
 
 ## Antes de empezar: contraseña de aplicación de Gmail
 
