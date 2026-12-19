@@ -1,0 +1,7 @@
+# HTTPS automático con Let's Encrypt para el dominio de DOMINIO (en .env).
+{$DOMINIO} {
+	encode gzip
+	reverse_proxy app:3000 {
+		flush_interval -1
+	}
+}

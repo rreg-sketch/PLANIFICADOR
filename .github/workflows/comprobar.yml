@@ -1,0 +1,91 @@
+# Se ejecuta con cada cambio que llega a main o a una propuesta de cambio (pull request).
+# Si algo falla, GitHub lo marca en rojo y avisa por correo.
+name: Comprobaciones
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comprobar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App y base de datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pruebas
+          POSTGRES_USER: pruebas
+          POSTGRES_PASSWORD: pruebas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pruebas -d pruebas"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Sintaxis y prueba de humo
+        run: npm test
+        env:
+          PRUEBA_DATABASE_URL: postgres://pruebas:pruebas@localhost:5432/pruebas
+
+  docker:
+    name: Imagen y docker compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Preparar un .env de prueba
+        run: |
+          cat > .env <<'EOF'
+          BASE_URL=http://localhost:3000
+          DB_PASSWORD=clave-solo-para-la-prueba
+          ADMIN_EMAIL=admin@ejemplo.com
+          ADMIN_NOMBRE=Admin de prueba
+          ADMIN_CLAVE=clave-de-prueba-123
+          PUERTO=3000
+          TRUST_PROXY=false
+          EOF
+      - name: Construir y arrancar
+        run: docker compose up -d --build
+      - name: Esperar a que responda
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:3000/salud && exit 0
+            sleep 2
+          done
+          echo "::error::La app no responde en /salud"
+          exit 1
+      - name: Entrar como administrador
+        run: |
+          curl -fsS -c cookies.txt -H 'Content-Type: application/json' -H 'X-Pem: 1' \
+            -d '{"email":"admin@ejemplo.com","clave":"clave-de-prueba-123"}' http://localhost:3000/api/entrar
+          curl -fsS -b cookies.txt http://localhost:3000/api/yo
+      - name: Guardar una copia dentro del contenedor
+        run: |
+          docker compose exec -T -u node app node server.js --copia
+          ls -l datos/copias/*.json.gz
+      - name: Registro de la app
+        if: always()
+        run: docker compose logs app db
+      - name: Apagar
+        if: always()
+        run: docker compose down

@@ -1,0 +1,7 @@
+node_modules
+datos
+copias
+correos-de-prueba
+.env
+*.log
+.DS_Store

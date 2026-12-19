@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Proyecto en marcha</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#f7f8f9,#1d2125);--card:light-dark(#fff,#22272b);--ink:light-dark(#172b4d,#b6c2cf);--ink2:light-dark(#44546f,#9fadbc);--ink3:light-dark(#626f86,#8c9bab);--line:light-dark(#091e4224,#a6c5e229);--in:light-dark(#fff,#22272b);--inb:light-dark(#8590a2,#738496);--pri:light-dark(#0c66e4,#579dff);--prih:light-dark(#0055cc,#85b8ff);--prin:light-dark(#fff,#1d2125);--focus:light-dark(#388bff,#85b8ff);--red:light-dark(#c9372c,#f87168);--redbg:light-dark(#ffeceb,#42221f);--ok:light-dark(#1f845a,#4bce97);--okbg:light-dark(#dcfff1,#1c3329);--sh:light-dark(#091e4240,#03040480)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;align-items:center;justify-content:center;padding:24px max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left));background:radial-gradient(60% 55% at 76% 26%,#8a6b50 0%,#5f4a3a 40%,transparent 75%),linear-gradient(165deg,#4d3e32 0%,#40342b 40%,#191916 100%);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{width:100%;max-width:400px;padding:28px 28px 24px;border-radius:14px;background:var(--card);box-shadow:0 12px 32px #0000004d}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:18px;color:var(--ink2);font-weight:600}
+.brand svg{width:28px;height:28px}
+h1{margin:0 0 6px;font-size:22px;line-height:1.25;text-wrap:balance}
+p.sub{margin:0 0 18px;color:var(--ink2)}
+label{display:block;margin:14px 0 6px;color:var(--ink2);font-size:13px;font-weight:600}
+input{display:block;width:100%;height:42px;padding:0 12px;border:1px solid var(--inb);border-radius:8px;background:var(--in);color:var(--ink);font:inherit}
+input:focus{outline:2px solid var(--focus);outline-offset:-2px;border-color:transparent}
+button{font:inherit;cursor:pointer}
+.pri{display:flex;align-items:center;justify-content:center;width:100%;height:42px;margin-top:20px;border:0;border-radius:8px;background:var(--pri);color:var(--prin);font-weight:600}
+.pri:hover{background:var(--prih)}
+.pri:disabled{opacity:.6;cursor:wait}
+.lk{margin-top:14px;padding:0;border:0;background:none;color:var(--pri);font-size:14px;text-decoration:underline;text-underline-offset:2px}
+.msg{margin:14px 0 0;padding:10px 12px;border-radius:8px;font-size:14px}
+.msg.err{background:var(--redbg);color:var(--red)}
+.msg.ok{background:var(--okbg);color:var(--ok)}
+.hint{margin:6px 0 0;color:var(--ink3);font-size:13px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 7v9M12 7v5M16 7v7"/></svg>Proyecto en marcha</div>
+
+  <form id="f-login" novalidate>
+    <h1>Entrar</h1>
+    <p class="sub">Usa el correo y la contraseña de tu usuario.</p>
+    <label for="l-email">Correo</label>
+    <input id="l-email" type="email" autocomplete="username" required>
+    <label for="l-clave">Contraseña</label>
+    <input id="l-clave" type="password" autocomplete="current-password" required>
+    <button class="pri" type="submit">Entrar</button>
+    <button class="lk" type="button" id="to-olvido">¿Has olvidado la contraseña?</button>
+  </form>
+
+  <form id="f-olvido" novalidate hidden>
+    <h1>Recuperar la contraseña</h1>
+    <p class="sub">Escribe tu correo y te mandaremos un enlace para elegir una contraseña nueva.</p>
+    <label for="o-email">Correo</label>
+    <input id="o-email" type="email" autocomplete="username" required>
+    <button class="pri" type="submit">Enviarme el enlace</button>
+    <button class="lk" type="button" id="to-login">Volver a entrar</button>
+  </form>
+
+  <form id="f-clave" novalidate hidden>
+    <h1 id="c-title">Crea tu contraseña</h1>
+    <p class="sub" id="c-sub"></p>
+    <label for="c-clave">Contraseña nueva</label>
+    <input id="c-clave" type="password" autocomplete="new-password" required minlength="10">
+    <p class="hint">Al menos 10 caracteres. Una frase corta es fácil de recordar y difícil de adivinar.</p>
+    <label for="c-clave2">Repite la contraseña</label>
+    <input id="c-clave2" type="password" autocomplete="new-password" required minlength="10">
+    <button class="pri" type="submit">Guardar y entrar</button>
+  </form>
+
+  <p id="msg" class="msg" role="status" aria-live="polite" hidden></p>
+</main>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const qs = new URLSearchParams(location.search);
+  const token = qs.get('token');
+  const next = (qs.get('siguiente') || '/').startsWith('/') && !(qs.get('siguiente') || '').startsWith('//') ? (qs.get('siguiente') || '/') : '/';
+  const show = id => { for (const f of ['#f-login', '#f-olvido', '#f-clave']) $(f).hidden = f !== id; msg(''); const first = $(id + ' input'); if (first) first.focus(); };
+  function msg(text, ok) { const m = $('#msg'); m.hidden = !text; m.textContent = text || ''; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+  async function post(url, body) {
+    const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Pem': '1' }, body: JSON.stringify(body) });
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(j.message || 'No se ha podido completar. Vuelve a intentarlo.');
+    return j;
+  }
+  async function busy(form, fn) {
+    const b = form.querySelector('.pri');
+    b.disabled = true;
+    try { await fn(); } catch (e) { msg(e.message); } finally { b.disabled = false; }
+  }
+  $('#to-olvido').addEventListener('click', () => { $('#o-email').value = $('#l-email').value; show('#f-olvido'); });
+  $('#to-login').addEventListener('click', () => show('#f-login'));
+  $('#f-login').addEventListener('submit', e => {
+    e.preventDefault();
+    const email = $('#l-email').value.trim(), clave = $('#l-clave').value;
+    if (!email || !clave) { msg('Escribe tu correo y tu contraseña.'); return; }
+    busy(e.target, async () => { await post('/api/entrar', { email, clave }); location.replace(next); });
+  });
+  $('#f-olvido').addEventListener('submit', e => {
+    e.preventDefault();
+    const email = $('#o-email').value.trim();
+    if (!email) { msg('Escribe tu correo.'); return; }
+    busy(e.target, async () => { await post('/api/olvido', { email }); msg('Si ese correo tiene acceso, te llegará un enlace en unos minutos. Revisa también la carpeta de spam.', true); });
+  });
+  $('#f-clave').addEventListener('submit', e => {
+    e.preventDefault();
+    const a = $('#c-clave').value, b = $('#c-clave2').value;
+    if (a.length < 10) { msg('La contraseña tiene que tener al menos 10 caracteres.'); return; }
+    if (a !== b) { msg('Las dos contraseñas no coinciden.'); return; }
+    busy(e.target, async () => { await post('/api/token', { token, clave: a }); location.replace('/'); });
+  });
+  if (token) {
+    show('#f-clave');
+    fetch('/api/token?token=' + encodeURIComponent(token), { credentials: 'same-origin' }).then(r => r.json().then(j => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+      if (!ok) { show('#f-login'); msg(j.message || 'El enlace no es válido o ha caducado. Pide uno nuevo.'); return; }
+      const reset = j.tipo === 'recuperar';
+      $('#c-title').textContent = reset ? 'Elige una contraseña nueva' : 'Crea tu contraseña';
+      $('#c-sub').textContent = `${j.nombre ? 'Hola, ' + j.nombre + '. ' : ''}Entrarás con ${j.email}.`;
+    }).catch(() => msg('No hay conexión con el servidor.'));
+  } else show('#f-login');
+})();
+</script>
+</body>
+</html>

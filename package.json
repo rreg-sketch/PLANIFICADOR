@@ -1,0 +1,25 @@
+{
+  "name": "proyecto-en-marcha",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Proyecto en marcha: proyectos, tableros y avisos del equipo, en tu propio servidor.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "copia": "node server.js --copia",
+    "restaurar": "node server.js --restaurar",
+    "sintaxis": "node test/sintaxis.js",
+    "test": "node test/sintaxis.js && node test/humo.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "nodemailer": "6.10.1",
+    "pg": "8.16.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rreg-sketch/planificador.git"
+  }
+}

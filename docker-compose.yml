@@ -1,0 +1,52 @@
+# Proyecto en marcha: la app y su base de datos, cada una en su contenedor.
+# Los datos viven en ./datos (fuera de los contenedores): actualizar la app no los toca.
+#   Arrancar:                 docker compose up -d
+#   Con HTTPS (Caddy):        docker compose --profile https up -d
+#   Subir una versión nueva:  docker compose up -d --build app
+name: proyecto-en-marcha
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: proyecto
+      POSTGRES_USER: proyecto
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el archivo .env}
+    volumes:
+      - ./datos/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U proyecto -d proyecto"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://proyecto:${DB_PASSWORD}@db:5432/proyecto
+      BACKUP_DIR: /copias
+    volumes:
+      - ./datos/copias:/copias
+    ports:
+      - "${PUERTO:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./datos/caddy:/data
+    depends_on:
+      - app

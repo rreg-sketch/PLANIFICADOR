@@ -1,0 +1,34 @@
+# Publica una versión cuando se sube una etiqueta vX.Y.Z (por ejemplo, v1.1.0).
+# La etiqueta tiene que coincidir con "version" de package.json, y las notas
+# salen del apartado de esa versión en CAMBIOS.md.
+name: Publicar versión
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Comprobar que la etiqueta coincide con package.json
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if [ "v$V" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con la versión $V de package.json"
+            exit 1
+          fi
+      - name: Sacar las notas de CAMBIOS.md
+        run: |
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v || index($0, v " ") == 1 { f = 1; next } /^## / { f = 0 } f' CAMBIOS.md > notas.md
+          if [ ! -s notas.md ]; then echo "Versión ${GITHUB_REF_NAME#v}." > notas.md; fi
+          cat notas.md
+      - name: Crear la versión en GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "Versión ${GITHUB_REF_NAME#v}" --notes-file notas.md --verify-tag
