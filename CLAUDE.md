@@ -21,6 +21,7 @@ App de proyectos y tableros para un equipo (Node.js sin framework + PostgreSQL).
 ## Antes de subir un cambio
 
 1. `npm test` con una PostgreSQL de pruebas: `PRUEBA_DATABASE_URL=postgres://… npm test`. Usa un esquema temporal y no toca los datos que haya.
-2. Si añades algo importante (una ruta, un permiso, una migración), amplía `test/humo.js`.
+2. Si añades algo importante (una ruta, un permiso, una migración), amplía `test/humo.js`. Si tocas el envío de correo, `test/correo.js` lo prueba con un servidor SMTP real.
+   Al actualizar dependencias, elige versiones publicadas hace al menos dos semanas y fija la versión exacta.
 3. Para publicar una versión: sube `version` en `package.json`, apunta los cambios arriba de `CAMBIOS.md` (`## X.Y.Z · fecha`) y súbelo a `main`. Cuando «Comprobaciones» sale en verde, el flujo «Publicar versión» crea la etiqueta `vX.Y.Z` y la versión en GitHub. No hace falta crear etiquetas a mano.
 4. Comprueba que «Comprobaciones», en la pestaña Actions, sale en verde.

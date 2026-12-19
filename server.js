@@ -37,7 +37,7 @@ const VERSION = require('./package.json').version;
 
 const store = new Store(env.DATABASE_URL, { ssl: env.DATABASE_SSL === 'true' ? { rejectUnauthorized: env.DATABASE_SSL_VERIFY !== 'false' } : undefined });
 const auth = new Auth(store);
-const mailer = createMailer({ host: env.SMTP_HOST, port: env.SMTP_PORT, user: env.SMTP_USER, pass: env.SMTP_PASS, from: env.MAIL_FROM, dataDir: path.dirname(MAIL_DIR), dirName: path.basename(MAIL_DIR) });
+const mailer = createMailer({ host: env.SMTP_HOST, port: env.SMTP_PORT, secure: env.SMTP_SECURE, user: env.SMTP_USER, pass: env.SMTP_PASS, from: env.MAIL_FROM, dataDir: path.dirname(MAIL_DIR), dirName: path.basename(MAIL_DIR) });
 const uid = () => Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
 const nowISO = () => new Date().toISOString();
 

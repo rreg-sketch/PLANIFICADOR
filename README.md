@@ -31,6 +31,7 @@ Actualizar la app solo sustituye su contenedor. La base de datos y las copias no
   - comprueba que el lector no puede editar;
   - reinicia y mira que todo sigue ahí;
   - hace una copia, borra la tarjeta y la recupera restaurando;
+  - envía una invitación de verdad por un servidor de correo de pruebas, con TLS y usuario y contraseña;
   - construye la imagen Docker y arranca todo con `docker compose`.
 
   Si algo falla, sale en rojo y GitHub te avisa por correo. No instales en el servidor un cambio en rojo.
@@ -152,6 +153,7 @@ Antes de sustituir nada, se guarda una copia de lo que hay en ese momento (`…-
 | `DB_PASSWORD` | Contraseña de la base de datos, solo con letras, números y guiones |
 | `ADMIN_EMAIL`, `ADMIN_NOMBRE`, `ADMIN_CLAVE` | Primer administrador; solo se usan con la base de datos vacía |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Correo de salida. Sin SMTP, los correos se guardan como archivos en `datos/copias/correos-de-prueba` |
+| `SMTP_SECURE` | Opcional. `true` para TLS directo y `false` para STARTTLS. Si no se pone, se usa TLS directo solo en el puerto 465 (lo correcto para Gmail) |
 | `DOMINIO`, `TRUST_PROXY` | Solo con el HTTPS incluido (perfil `https`) |
 | `PUERTO` | Puerto del servidor donde escucha la app (por defecto, 3000) |
 | `DATABASE_URL`, `DATABASE_SSL` | Solo si usas una base de datos fuera de este docker compose |
@@ -171,7 +173,7 @@ Antes de sustituir nada, se guarda una copia de lo que hay en ese momento (`…-
 - `lib/avisos.js`: envío de avisos (frecuencia, vacaciones, fechas límite y entregas).
 - `lib/backup.js`: copias y restauración.
 - `public/index.html`: la app. `public/runtime.js` la conecta con el servidor. `public/acceso.html`: entrar, crear y recuperar la contraseña.
-- `test/`: `sintaxis.js` revisa todo el JavaScript, también el de las páginas; `humo.js` arranca la app de verdad y repasa lo básico.
+- `test/`: `sintaxis.js` revisa todo el JavaScript, también el de las páginas; `correo.js` envía correos reales por un servidor SMTP de pruebas (`npm run prueba-correo`, no necesita base de datos); `humo.js` arranca la app de verdad y repasa lo básico.
 - Para probar en local: `npm ci`, y luego `PRUEBA_DATABASE_URL=postgres://usuario:clave@localhost:5432/pruebas npm test`. La prueba trabaja en un esquema temporal que borra al terminar.
 - Para arrancarla en local: define `DATABASE_URL` con una PostgreSQL y ejecuta `npm start`.
 - No edites la base de datos a mano con la app en marcha: la app guarda una copia en memoria y no vería el cambio hasta reiniciarla.
